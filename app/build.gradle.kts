@@ -1,3 +1,7 @@
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.URL
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -68,8 +72,8 @@ val downloadFonts by tasks.registering {
             )
             for (u in urls) {
                 try {
-                    java.net.URL(u).openStream().use { input ->
-                        out.outputStream().use { output -> input.copyTo(output) }
+                    URL(u).openStream().use { input: InputStream ->
+                        out.outputStream().use { output: OutputStream -> input.copyTo(output) }
                     }
                     if (out.length() > 10_000) {
                         println("Đã tải font: $u")
