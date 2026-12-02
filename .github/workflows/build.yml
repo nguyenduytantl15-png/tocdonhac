@@ -10,7 +10,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Giai nen ma nguon (neu co zip)
+      # Nếu bạn chỉ tải lên file TocDoNhac.zip thì tự giải nén
+      - name: Giải nén mã nguồn (nếu có zip)
         run: |
           if [ -f TocDoNhac.zip ]; then unzip -o TocDoNhac.zip; fi
           ls -la
