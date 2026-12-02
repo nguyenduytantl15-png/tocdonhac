@@ -11,8 +11,8 @@ android {
         applicationId = "com.tan.tocdonhac"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     // Khóa ký cố định -> cài bản mới đè lên bản cũ không cần gỡ
@@ -52,3 +52,36 @@ dependencies {
     implementation("androidx.media3:media3-session:1.4.1")
     implementation("com.google.guava:guava:33.2.1-android")
 }
+
+// ===== Tự tải font Be Vietnam Pro (hỗ trợ tiếng Việt) khi build =====
+val fontDir = file("src/main/assets/fonts")
+val downloadFonts by tasks.registering {
+    doLast {
+        fontDir.mkdirs()
+        listOf("Regular", "Medium", "SemiBold", "Bold").forEach { w ->
+            val out = File(fontDir, "BeVietnamPro-$w.ttf")
+            if (out.exists() && out.length() > 10_000) return@forEach
+            val urls = listOf(
+                "https://raw.githubusercontent.com/google/fonts/main/ofl/bevietnampro/BeVietnamPro-$w.ttf",
+                "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/bevietnampro/BeVietnamPro-$w.ttf",
+                "https://raw.githubusercontent.com/bettergui/BeVietnamPro/main/fonts/ttf/BeVietnamPro-$w.ttf"
+            )
+            for (u in urls) {
+                try {
+                    java.net.URL(u).openStream().use { input ->
+                        out.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    if (out.length() > 10_000) {
+                        println("Đã tải font: $u")
+                        break
+                    }
+                    out.delete()
+                } catch (e: Exception) {
+                    out.delete()
+                    println("Không tải được font: $u")
+                }
+            }
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(downloadFonts) }

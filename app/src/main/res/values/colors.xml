@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_bg">#6750A4</color>
+    <color name="ic_bg">#2A1757</color>
+    <color name="accent">#FF5E9C</color>
+    <color name="violet">#9D86FF</color>
+    <color name="text_main">#FFFFFF</color>
+    <color name="text_sub">#B9B3D6</color>
+    <color name="bg_top">#2A1757</color>
+    <color name="bg_bottom">#0D0A1C</color>
 </resources>
