@@ -20,10 +20,25 @@ class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private lateinit var player: ExoPlayer
     private val handler = Handler(Looper.getMainLooper())
+    private var tickCount = 0
+
+    /** Lưu bài + vị trí đang nghe để lần sau mở lại đúng chỗ (kể cả khi đang chạy ngầm). */
+    private fun savePosition() {
+        if (!::player.isInitialized || player.mediaItemCount == 0) return
+        getSharedPreferences("settings", MODE_PRIVATE).edit()
+            .putInt("idx", player.currentMediaItemIndex)
+            .putLong("posMs", player.currentPosition.coerceAtLeast(0L))
+            .apply()
+    }
 
     private val tick = object : Runnable {
         override fun run() {
             checkState()
+            // Đang phát thì cứ khoảng 3 giây lưu vị trí một lần
+            if (++tickCount >= 30) {
+                tickCount = 0
+                if (player.isPlaying) savePosition()
+            }
             handler.postDelayed(this, 100)
         }
     }
@@ -40,7 +55,20 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                savePosition()   // lưu ngay khi dừng / tiếp tục
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                savePosition()   // lưu ngay khi tua
+            }
+
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                savePosition()
                 if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
                     Shared.abA = -1L; Shared.abB = -1L
                 }
@@ -112,11 +140,13 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        savePosition()
         val p = session?.player
         if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf()
     }
 
     override fun onDestroy() {
+        savePosition()
         handler.removeCallbacks(tick)
         session?.run {
             player.release()

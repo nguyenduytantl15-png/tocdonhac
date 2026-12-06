@@ -43,28 +43,25 @@
                     android:layout_height="wrap_content"
                     android:text="Chạm tiêu đề từng mục để thu gọn / mở ra" />
 
-                <FrameLayout
-                    android:id="@+id/artFrame"
-                    android:layout_width="150dp"
-                    android:layout_height="150dp"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="14dp">
-                    <View
+
+                <LinearLayout
+                    style="@style/Card"
+                    android:paddingStart="0dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="0dp"
+                    android:paddingBottom="8dp">
+                    <com.tan.tocdonhac.WaveSeekView
+                        android:id="@+id/waveView"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:background="@drawable/bg_disc" />
-                    <View
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:layout_gravity="center"
-                        android:background="@drawable/bg_disc_hole" />
-                    <ImageView
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:layout_gravity="center"
-                        android:src="@drawable/ic_music"
-                        app:tint="@color/accent" />
-                </FrameLayout>
+                        android:layout_height="170dp" />
+                    <TextView
+                        style="@style/SubText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:text="Kéo sóng nhạc để tua • Chạm để nhảy tới • Chạm 2 lần đổi độ rộng khung" />
+                </LinearLayout>
 
             <LinearLayout style="@style/Card">
                 <LinearLayout
@@ -364,6 +361,81 @@
                         android:text="Chưa đặt" />
                 </LinearLayout>
             </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+                <LinearLayout
+                    android:id="@+id/hdrSettings"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:minHeight="40dp"
+                    android:orientation="horizontal">
+                    <TextView
+                        style="@style/CardHeader"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:drawableStart="@drawable/ic_settings"
+                        android:text="Cài đặt &amp; cập nhật" />
+                    <TextView
+                        android:id="@+id/sumSettings"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:tag="f_semi"
+                        android:textColor="@color/accent"
+                        android:textSize="14sp" />
+                    <ImageView
+                        android:id="@+id/ivSettings"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/ic_expand"
+                        app:tint="@color/text_sub" />
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/bodySettings"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView
+                        android:id="@+id/tvVersion"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:tag="f_semi"
+                        android:text="Phiên bản"
+                        android:textColor="@color/text_main"
+                        android:textSize="15sp" />
+                    <TextView
+                        android:id="@+id/tvRepo"
+                        style="@style/SubText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnCheckUpdate"
+                        style="@style/Widget.Material3.Button.TonalButton.Icon"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Kiểm tra cập nhật"
+                        app:icon="@drawable/ic_update" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/cbAutoUpdate"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="Tự kiểm tra bản mới khi mở app"
+                        android:textColor="@color/text_main" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnClearWave"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Xóa bộ nhớ đệm sóng nhạc"
+                        android:textColor="@color/text_sub" />
+                </LinearLayout>
+            </LinearLayout>
             </LinearLayout>
         </ScrollView>
 
@@ -542,35 +614,39 @@
             android:gravity="center"
             android:text="Mở “Danh sách” để thêm nhạc" />
 
+        <com.google.android.material.slider.Slider
+            android:id="@+id/seekPos"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-8dp"
+            android:layout_marginEnd="-8dp"
+            android:valueFrom="0"
+            android:valueTo="1000"
+            app:labelBehavior="floating"
+            app:thumbColor="@color/text_main"
+            app:trackColorActive="@color/accent"
+            app:trackColorInactive="#33FFFFFF"
+            app:trackHeight="6dp" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_marginTop="-8dp"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
             <TextView
                 android:id="@+id/tvPos"
                 style="@style/SubText"
-                android:layout_width="52dp"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:text="0:00" />
-            <com.google.android.material.slider.Slider
-                android:id="@+id/seekPos"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:valueFrom="0"
-                android:valueTo="1000"
-                app:labelBehavior="floating"
-                app:thumbColor="@color/text_main"
-                app:trackColorActive="@color/accent"
-                app:trackColorInactive="#33FFFFFF" />
+                android:text="0:00" />
             <TextView
                 android:id="@+id/tvDur"
                 style="@style/SubText"
-                android:layout_width="52dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:gravity="center"
                 android:text="0:00" />
         </LinearLayout>
 

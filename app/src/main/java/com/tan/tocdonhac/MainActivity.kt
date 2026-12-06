@@ -1,8 +1,6 @@
 package com.tan.tocdonhac
 
 import android.Manifest
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.content.ComponentName
 import android.content.Intent
 import android.content.SharedPreferences
@@ -15,12 +13,12 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.DocumentsContract
+import android.provider.Settings
 import android.provider.OpenableColumns
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.LinearInterpolator
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -34,6 +32,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.widget.ImageViewCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -49,6 +48,7 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.slider.Slider
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.Locale
@@ -69,7 +69,10 @@ class MainActivity : AppCompatActivity() {
     private var pendingPlay = false
     private var lastRenderedIndex = -2
     private var lastPlaying: Boolean? = null
-    private lateinit var discAnim: ObjectAnimator
+    private lateinit var waveView: WaveSeekView
+    @Volatile private var waveGen = 0
+    private var waveKey: String? = null
+    @Volatile private var updateCancelled = false
 
     // Chọn nhiều
     private var selectMode = false
@@ -129,7 +132,7 @@ class MainActivity : AppCompatActivity() {
     private val uiTick = object : Runnable {
         override fun run() {
             updateUi()
-            handler.postDelayed(this, 250)
+            handler.postDelayed(this, 100)
         }
     }
 
@@ -174,10 +177,22 @@ class MainActivity : AppCompatActivity() {
         btnSelRename = findViewById(R.id.btnSelRename)
         tvTitle.isSelected = true // cho chữ chạy khi tên dài
 
-        discAnim = ObjectAnimator.ofFloat(findViewById<FrameLayout>(R.id.artFrame), View.ROTATION, 0f, 360f).apply {
-            duration = 14_000
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = LinearInterpolator()
+        waveView = findViewById(R.id.waveView)
+        waveView.windowMs = prefs.getLong("waveWindow", 30_000L)
+        waveView.listener = object : WaveSeekView.Listener {
+            override fun onScrub(ms: Long) {
+                tvPos.text = fmt(ms)
+            }
+
+            override fun onSeek(ms: Long) {
+                controller?.seekTo(ms)
+                tvPos.text = fmt(ms)
+            }
+
+            override fun onZoomChanged(windowMs: Long) {
+                prefs.edit().putLong("waveWindow", windowMs).apply()
+                toast(if (windowMs >= 60_000) "Khung sóng: ${windowMs / 60_000} phút" else "Khung sóng: ${windowMs / 1000} giây")
+            }
         }
 
         // Khôi phục cài đặt
@@ -192,6 +207,8 @@ class MainActivity : AppCompatActivity() {
         setupSection("pitch", R.id.hdrPitch, R.id.bodyPitch, R.id.ivPitch, false)
         setupSection("sleep", R.id.hdrSleep, R.id.bodySleep, R.id.ivSleep, false)
         setupSection("ab", R.id.hdrAB, R.id.bodyAB, R.id.ivAB, false)
+        setupSection("settings", R.id.hdrSettings, R.id.bodySettings, R.id.ivSettings, false)
+        setupSettings()
 
         buildChips()
         setupButtons()
@@ -268,20 +285,20 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         handler.removeCallbacks(uiTick)
-        controller?.let {
+        controller?.takeIf { it.mediaItemCount > 0 }?.let {
             prefs.edit()
                 .putInt("idx", it.currentMediaItemIndex)
                 .putLong("posMs", it.currentPosition)
                 .apply()
         }
-        if (discAnim.isRunning) discAnim.pause()
         lastPlaying = null
         super.onStop()
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        discAnim.cancel()
+        waveGen++
+        updateCancelled = true
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         controller = null
@@ -1157,6 +1174,186 @@ class MainActivity : AppCompatActivity() {
         lastRenderedIndex = cur
     }
 
+    // ================== Sóng nhạc ==================
+
+    private fun loadWaveFor(item: MediaItem?) {
+        if (item == null) {
+            if (waveKey != null) { waveKey = null; waveGen++; waveView.data = null }
+            return
+        }
+        val uri = uriOf(item)
+        val key = uri.toString()
+        if (key == waveKey) return
+        waveKey = key
+        val gen = ++waveGen
+        waveView.data = null
+        val app = applicationContext
+        Thread {
+            val res = Waveform.load(app, uri, { gen != waveGen }) { partial ->
+                runOnUiThread { if (gen == waveGen) waveView.data = partial }
+            }
+            runOnUiThread { if (gen == waveGen && res != null) waveView.data = res }
+        }.start()
+    }
+
+    // ================== Cài đặt & cập nhật ==================
+
+    private fun setupSettings() {
+        val tvVersion = findViewById<TextView>(R.id.tvVersion)
+        val tvRepo = findViewById<TextView>(R.id.tvRepo)
+        val cbAuto = findViewById<MaterialSwitch>(R.id.cbAutoUpdate)
+        val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
+        tvVersion.text = "Phiên bản $ver (bản build #${Updater.currentRun})"
+        findViewById<TextView>(R.id.sumSettings).text = "v$ver"
+        tvRepo.text = if (Updater.repo.isNotEmpty()) "Nguồn cập nhật: github.com/${Updater.repo}"
+        else "Bản này không build trên GitHub nên không tự cập nhật được"
+
+        cbAuto.isChecked = prefs.getBoolean("autoUpdate", true)
+        cbAuto.setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("autoUpdate", v).apply() }
+        findViewById<View>(R.id.btnCheckUpdate).setOnClickListener { checkUpdate(silent = false) }
+        findViewById<View>(R.id.btnClearWave).setOnClickListener {
+            Thread { Waveform.clearCache(applicationContext) }.start()
+            waveKey = null
+            toast("Đã xóa bộ nhớ đệm sóng nhạc")
+        }
+
+        // Tự kiểm tra tối đa 1 lần / 6 giờ
+        val last = prefs.getLong("lastUpdateCheck", 0L)
+        if (cbAuto.isChecked && Updater.repo.isNotEmpty() &&
+            System.currentTimeMillis() - last > 6 * 3600_000L
+        ) {
+            handler.postDelayed({ checkUpdate(silent = true) }, 2500)
+        }
+    }
+
+    private fun checkUpdate(silent: Boolean) {
+        if (Updater.repo.isEmpty()) {
+            if (!silent) toast("Bản này không build trên GitHub nên không tự cập nhật được")
+            return
+        }
+        if (!silent) toast("Đang kiểm tra bản mới…")
+        Thread {
+            var rel: Updater.Release? = null
+            var err: String? = null
+            try {
+                rel = Updater.fetchLatest()
+            } catch (e: Updater.NotFound) {
+                err = "Chưa tìm thấy bản phát hành trên GitHub.\n\n• Hãy cập nhật file build.yml mới để GitHub tự tạo bản phát hành.\n• Repo cần để chế độ Public thì app mới đọc được."
+            } catch (e: Exception) {
+                err = "Không kiểm tra được (kiểm tra kết nối mạng).\n${e.message ?: ""}"
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val r = rel
+                when {
+                    r == null -> if (!silent) {
+                        MaterialAlertDialogBuilder(this)
+                            .setTitle("Cập nhật")
+                            .setMessage(err)
+                            .setPositiveButton("OK", null)
+                            .show()
+                    }
+                    r.run <= Updater.currentRun -> if (!silent) toast("Bạn đang dùng bản mới nhất (#${Updater.currentRun})")
+                    else -> {
+                        val sizeMb = if (r.size > 0) String.format(Locale.US, " (%.1f MB)", r.size / 1048576f) else ""
+                        val notes = r.notes.take(600)
+                        MaterialAlertDialogBuilder(this)
+                            .setTitle("Có bản mới #${r.run}")
+                            .setMessage("Bạn đang dùng bản #${Updater.currentRun}.\nTải và cài bản #${r.run}$sizeMb?" +
+                                if (notes.isNotBlank()) "\n\n$notes" else "")
+                            .setPositiveButton("Cập nhật") { _, _ -> downloadAndInstall(r) }
+                            .setNegativeButton("Để sau", null)
+                            .show()
+                    }
+                }
+                prefs.edit().putLong("lastUpdateCheck", System.currentTimeMillis()).apply()
+            }
+        }.start()
+    }
+
+    private fun downloadAndInstall(r: Updater.Release) {
+        val dest = java.io.File(java.io.File(cacheDir, "updates"), "TocDoNhac-${r.run}.apk")
+        if (dest.exists() && dest.length() > 0) { installApk(dest); return }
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(12), dp(24), 0)
+        }
+        val label = TextView(this).apply {
+            text = "Đang tải… 0%"
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_main))
+        }
+        val bar = LinearProgressIndicator(this).apply {
+            max = 100
+            isIndeterminate = false
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(12) }
+        }
+        Fonts.style(label)
+        box.addView(label)
+        box.addView(bar)
+        updateCancelled = false
+        val dlg = MaterialAlertDialogBuilder(this)
+            .setTitle("Tải bản #${r.run}")
+            .setView(box)
+            .setCancelable(false)
+            .setNegativeButton("Hủy") { _, _ -> updateCancelled = true }
+            .show()
+
+        // Xóa các bản tải cũ
+        java.io.File(cacheDir, "updates").listFiles()?.forEach { if (it.name != dest.name) it.delete() }
+
+        Thread {
+            var ok = false
+            var err: String? = null
+            try {
+                ok = Updater.download(r.apkUrl, dest, { pct ->
+                    runOnUiThread {
+                        bar.setProgressCompat(pct, true)
+                        label.text = "Đang tải… $pct%"
+                    }
+                }, { updateCancelled })
+            } catch (e: Exception) {
+                err = e.message
+            }
+            runOnUiThread {
+                if (dlg.isShowing) dlg.dismiss()
+                when {
+                    ok -> installApk(dest)
+                    updateCancelled -> toast("Đã hủy tải")
+                    else -> toast("Tải không thành công: ${err ?: "lỗi mạng"}")
+                }
+            }
+        }.start()
+    }
+
+    private fun installApk(file: java.io.File) {
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Cần cho phép cài đặt")
+                .setMessage("Hãy bật “Cho phép từ nguồn này” cho Tốc Độ Nhạc, rồi quay lại bấm “Kiểm tra cập nhật” lần nữa (file đã tải sẵn, không cần tải lại).")
+                .setPositiveButton("Mở cài đặt") { _, _ ->
+                    try {
+                        startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                    } catch (e: Exception) {
+                        toast("Không mở được phần cài đặt")
+                    }
+                }
+                .setNegativeButton("Hủy", null)
+                .show()
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+            val i = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(i)
+        } catch (e: Exception) {
+            toast("Không mở được trình cài đặt: ${e.message}")
+        }
+    }
+
     // ================== Cập nhật giao diện ==================
 
     private fun updateUi() {
@@ -1176,15 +1373,12 @@ class MainActivity : AppCompatActivity() {
             seekPos.value = if (d > 0) (p * 1000f / d).coerceIn(0f, 1000f) else 0f
         }
         tvDur.text = if (d > 0) fmt(d) else "0:00"
+        waveView.setPlayback(p, d)
+        loadWaveFor(c.currentMediaItem)
 
         val playing = c.isPlaying
         if (playing != lastPlaying) {
             btnPlay.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
-            if (playing) {
-                if (!discAnim.isStarted) discAnim.start() else if (discAnim.isPaused) discAnim.resume()
-            } else if (discAnim.isStarted) {
-                discAnim.pause()
-            }
             lastPlaying = playing
         }
 

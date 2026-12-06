@@ -7,6 +7,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Số lần build trên GitHub -> dùng làm số phiên bản (luôn tăng) và để app tự cập nhật
+val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+val updateRepo = System.getenv("GITHUB_REPOSITORY") ?: ""
+
 android {
     namespace = "com.tan.tocdonhac"
     compileSdk = 35
@@ -15,8 +19,10 @@ android {
         applicationId = "com.tan.tocdonhac"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 1000 + runNumber
+        versionName = "1.4.$runNumber"
+        buildConfigField("int", "BUILD_RUN", "$runNumber")
+        buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
     }
 
     // Khóa ký cố định -> cài bản mới đè lên bản cũ không cần gỡ
@@ -37,6 +43,10 @@ android {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debug")
         }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     compileOptions {
