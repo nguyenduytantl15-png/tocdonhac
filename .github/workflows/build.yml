@@ -4,17 +4,18 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      # Nếu bạn chỉ tải lên file TocDoNhac.zip thì tự giải nén
-      - name: Giải nén mã nguồn (nếu có zip)
+      - name: Giai nen ma nguon (neu co zip)
         run: |
           if [ -f TocDoNhac.zip ]; then unzip -o TocDoNhac.zip; fi
-          ls -la
 
       - uses: actions/setup-java@v4
         with:
@@ -28,7 +29,21 @@ jobs:
       - name: Build APK
         run: gradle assembleDebug --no-daemon --stacktrace
 
+      - name: Doi ten APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/debug/*.apk out/TocDoNhac.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: TocDoNhac-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: out/TocDoNhac.apk
+
+      - name: Phat hanh ban moi (de app tu cap nhat)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v${{ github.run_number }}" out/TocDoNhac.apk \
+            --title "Tốc Độ Nhạc #${{ github.run_number }}" \
+            --notes "Bản build tự động #${{ github.run_number }}" \
+            --latest
