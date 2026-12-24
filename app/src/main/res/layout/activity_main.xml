@@ -35,13 +35,7 @@
                     android:tag="f_bold"
                     android:text="Tốc Độ Nhạc"
                     android:textColor="@color/text_main"
-                    android:textSize="22sp" />
-
-                <TextView
-                    style="@style/SubText"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Chạm tiêu đề từng mục để thu gọn / mở ra" />
+                    android:textSize="26sp" />
 
 
                 <LinearLayout
@@ -53,7 +47,7 @@
                     <com.tan.tocdonhac.WaveSeekView
                         android:id="@+id/waveView"
                         android:layout_width="match_parent"
-                        android:layout_height="170dp" />
+                        android:layout_height="200dp" />
                     <TextView
                         style="@style/SubText"
                         android:layout_width="match_parent"
@@ -668,14 +662,14 @@
                 android:src="@drawable/ic_rewind" />
             <ImageButton
                 android:id="@+id/btnPlay"
-                android:layout_width="70dp"
-                android:layout_height="70dp"
+                android:layout_width="84dp"
+                android:layout_height="84dp"
                 android:layout_marginStart="8dp"
                 android:layout_marginEnd="8dp"
                 android:background="@drawable/bg_play"
                 android:contentDescription="Phát / Dừng"
-                android:elevation="6dp"
-                android:padding="19dp"
+                android:elevation="10dp"
+                android:padding="24dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_play"
                 app:tint="@color/text_main" />

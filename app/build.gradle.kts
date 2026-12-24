@@ -20,7 +20,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 1000 + runNumber
-        versionName = "1.4.$runNumber"
+        versionName = "1.5.$runNumber"
         buildConfigField("int", "BUILD_RUN", "$runNumber")
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
     }
